@@ -49,17 +49,38 @@ const DSO = {
         let runButton = $('run-button');
         if(runButton.innerHTML.includes('fa-spin')) return;
         runButton.innerHTML = '<i class="fa fa-cog fa-spin fa-2x"></i>';
+
         $('output').value = '';
         $('debug').value = '';
-        await this.activeMode.run(
-            ($('header-code').value ? $('header-code').value + '\n' : '')
-            + $('code').value +
-            ($('footer').value ? '\n' + $('footer').value : ''),
-            $('input').value,
-            $('flags').value,
-            val => ($('output').value += val, resize($('output'))),
-            val => ($('debug').value += val, resize($('debug')))
-        )
+	function appendOutputTo(clsNam, skipLengthCheck=false) {
+	    return function (str) {
+		const MaximumChars = 5000;
+		const my_e = $(clsNam);
+		my_e.value += str;
+		resize(my_e);
+		if (!skipLengthCheck && my_e.value.length >= MaximumChars) {
+		    throw new Error(`Too much output for ${clsNam}, truncated`);
+		}
+	    };
+	}
+
+	try {
+            const my_code = ($('header-code').value ? $('header-code').value + '\n' : '')
+	        + $('code').value +
+	        ($('footer').value ? '\n' + $('footer').value : '');
+            const my_input = $('input').value;
+            const my_flags = $('flags').value;
+	    await this.activeMode.run(
+		my_code,
+		my_input,
+		my_flags,
+		appendOutputTo("output"),
+		appendOutputTo("debug")
+	    );
+	} catch (ex) {
+	    appendOutputTo("debug", true);
+	}
+
         runButton.innerHTML = '<i class="fa fa-play-circle fa-2x"></i>';
         toggle($('output'),true)
         toggle($('debug'),true)
