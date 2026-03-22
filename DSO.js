@@ -52,34 +52,35 @@ const DSO = {
 
         $('output').value = '';
         $('debug').value = '';
-	function appendOutputTo(clsNam, skipLengthCheck=false) {
+	function writeTo(cls_name, protect_len=true) {
+	    const e = $(cls_name);
+	    const MaxCharLen = 3000;
 	    return function (str) {
-		const MaximumChars = 5000;
-		const my_e = $(clsNam);
-		my_e.value += str;
-		resize(my_e);
-		if (!skipLengthCheck && my_e.value.length >= MaximumChars) {
-		    throw new Error(`Too much output for ${clsNam}, truncated`);
+		e.value += str;
+		resize(e);
+		if (protect_len && e.value.length >= MaxCharLen) {
+		    throw new Error(`Output truncated for ${cls_name} to ${MaxCharLen}`);
 		}
 	    };
 	}
 
-	try {
-            const my_code = ($('header-code').value ? $('header-code').value + '\n' : '')
-	        + $('code').value +
-	        ($('footer').value ? '\n' + $('footer').value : '');
-            const my_input = $('input').value;
-            const my_flags = $('flags').value;
-	    await this.activeMode.run(
-		my_code,
-		my_input,
-		my_flags,
-		appendOutputTo("output"),
-		appendOutputTo("debug")
-	    );
-	} catch (ex) {
-	    appendOutputTo("debug", true);
+	function runLanguage() {
+	    const code_snips = [ $("header-code").value, $("code").value, $("footer").value, ];
+	    const code = code_snips.filter(str => str).join("\n");
+	    const input = $("input").value;
+	    const flags = $("flags").value;
+	    const outputFn = writeTo("output");
+	    const debugFn = writeTo("debug");
+	    return this.activeMode.run(code, input, flags, outputFn, debugFn);
 	}
+
+	new Promise((resolve, reject) => {
+	    const timeout_ms = 60*1000;
+	    setTimeout(() => reject(new Error(`Execution timeout: ${timeout_ms} ms`)), timeout_ms);
+	    runLanguage()
+	    .then(() => resolve())
+	    .catch((ex) => reject(ex));
+	}).catch((ex) => writeTo("debug", false));
 
         runButton.innerHTML = '<i class="fa fa-play-circle fa-2x"></i>';
         toggle($('output'),true)
